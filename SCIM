@@ -1,0 +1,615 @@
+import React, { useState, useMemo, useRef } from 'react';
+import { ChevronLeft, CheckCircle, RotateCcw, ClipboardList, Activity, Download, Loader2 } from 'lucide-react';
+
+// --- DATA STRUCTURE ---
+const SCIM_DATA = [
+  // --- SELF CARE (0-20) ---
+  {
+    id: 'q1',
+    category: 'Self Care',
+    title: '1. Feeding',
+    description: '(cutting, opening containers, bringing food to mouth, holding cup with fluid)',
+    options: [
+      { score: 0, text: 'Needs parenteral, gastrostomy, or fully assisted oral feeding' },
+      { score: 1, text: 'Needs partial assistance for eating and/or drinking, or for wearing adaptive devices' },
+      { score: 2, text: 'Eats independently; needs adaptive devices or assistance only for cutting food and/or pouring and/or opening containers' },
+      { score: 3, text: 'Eats and drinks independently; does not require assistance or adaptive devices' },
+    ]
+  },
+  {
+    id: 'q2a',
+    category: 'Self Care',
+    title: '2A. Bathing - Upper Body',
+    description: '(soaping, washing, drying body and head, manipulating water tap)',
+    options: [
+      { score: 0, text: 'Requires total assistance' },
+      { score: 1, text: 'Requires partial assistance' },
+      { score: 2, text: 'Washes independently with adaptive devices or in a specific setting (e.g. bars, chairs)' },
+      { score: 3, text: 'Washes independently; does not require adaptive devices or a specific setting' },
+    ]
+  },
+  {
+    id: 'q2b',
+    category: 'Self Care',
+    title: '2B. Bathing - Lower Body',
+    description: '(soaping, washing, drying body and head, manipulating water tap)',
+    options: [
+      { score: 0, text: 'Requires total assistance' },
+      { score: 1, text: 'Requires partial assistance' },
+      { score: 2, text: 'Washes independently with adaptive devices or in a specific setting' },
+      { score: 3, text: 'Washes independently; does not require adaptive devices or specific setting' },
+    ]
+  },
+  {
+    id: 'q3a',
+    category: 'Self Care',
+    title: '3A. Dressing - Upper Body',
+    description: '(clothes, shoes, permanent orthoses: dressing, wearing, undressing)',
+    options: [
+      { score: 0, text: 'Requires total assistance' },
+      { score: 1, text: 'Requires partial assistance with clothes without buttons, zippers or laces' },
+      { score: 2, text: 'Independent with clothes without buttons, zippers or laces; requires adaptive devices and/or specific settings' },
+      { score: 3, text: 'Independent with clothes without buttons, zippers or laces; needs assistance or adaptive devices or specific setting only for buttons, zippers or laces' },
+      { score: 4, text: 'Dresses (any clothes) independently; does not require adaptive devices or specific setting' },
+    ]
+  },
+  {
+    id: 'q3b',
+    category: 'Self Care',
+    title: '3B. Dressing - Lower Body',
+    description: '(clothes, shoes, permanent orthoses: dressing, wearing, undressing)',
+    options: [
+      { score: 0, text: 'Requires total assistance' },
+      { score: 1, text: 'Requires partial assistance with clothes without buttons, zippers or laces' },
+      { score: 2, text: 'Independent with clothes without buttons, zippers or laces; requires adaptive devices and/or specific settings' },
+      { score: 3, text: 'Independent with clothes without buttons, zippers or laces; needs assistance or adaptive devices or specific setting only for buttons, zippers or laces' },
+      { score: 4, text: 'Dresses (any clothes) independently; does not require adaptive devices or specific setting' },
+    ]
+  },
+  {
+    id: 'q4',
+    category: 'Self Care',
+    title: '4. Grooming',
+    description: '(washing hands and face, brushing teeth, combing hair, shaving, applying make-up)',
+    options: [
+      { score: 0, text: 'Requires total assistance' },
+      { score: 1, text: 'Requires partial assistance' },
+      { score: 2, text: 'Grooms independently with adaptive devices' },
+      { score: 3, text: 'Grooms independently without adaptive devices' },
+    ]
+  },
+  // --- RESPIRATION & SPHINCTER (0-40) ---
+  {
+    id: 'q5',
+    category: 'Respiration & Sphincter',
+    title: '5. Respiration',
+    description: '',
+    options: [
+      { score: 0, text: 'Requires tracheal tube and permanent or intermittent assisted ventilation' },
+      { score: 2, text: 'Breathes independently with tracheal tube; requires oxygen, much assistance in coughing or tracheal tube management' },
+      { score: 4, text: 'Breathes independently with tracheal tube; requires little assistance in coughing or tracheal tube management' },
+      { score: 6, text: 'Breathes independently without tracheal tube; requires oxygen, much assistance in coughing, a mask (e.g peep) or IAV (bipap)' },
+      { score: 8, text: 'Breathes independently without a tracheal tube; requires little assistance or stimulation for coughing' },
+      { score: 10, text: 'Breathes independently without assistance or device' },
+    ]
+  },
+  {
+    id: 'q6',
+    category: 'Respiration & Sphincter',
+    title: '6. Sphincter Management - Bladder',
+    description: '',
+    options: [
+      { score: 0, text: 'Indwelling catheter' },
+      { score: 3, text: 'Residual urine volume >100cc; no regular catheterisation or assisted intermittent catheterisation' },
+      { score: 6, text: 'Residual urine volume <100cc or intermittent self catheterisation; needs assistance for applying drainage instrument' },
+      { score: 9, text: 'Intermittent self-catheterisation; uses external drainage instrument; does not need assistance for applying' },
+      { score: 11, text: 'Intermittent self-catheterisation; continent between catheterisations; does not use external drainage instrument' },
+      { score: 13, text: 'Residual urine volume <100cc; needs only external urine drainage; no assistance is required for drainage' },
+      { score: 15, text: 'Residual urine volume <100cc; continent; does not use external drainage instrument' },
+    ]
+  },
+  {
+    id: 'q7',
+    category: 'Respiration & Sphincter',
+    title: '7. Sphincter Management - Bowel',
+    description: '',
+    options: [
+      { score: 0, text: 'Irregular timing or very low frequency (less than once in 3 days) of bowel movements' },
+      { score: 5, text: 'Regular timing, but requires assistance (e.g. for applying suppository); rare accidents (less than twice a month)' },
+      { score: 8, text: 'Regular bowel movements, without assistance; rare accidents (less than twice a month)' },
+      { score: 10, text: 'Regular bowel movements, without assistance; no accidents' },
+    ]
+  },
+  {
+    id: 'q8',
+    category: 'Respiration & Sphincter',
+    title: '8. Use of Toilet',
+    description: '(perineal hygiene, adjustment of clothes before/after, use of napkins and/or diapers)',
+    options: [
+      { score: 0, text: 'Requires total assistance' },
+      { score: 1, text: 'Requires partial assistance; does not clean self' },
+      { score: 2, text: 'Requires partial assistance; cleans self independently' },
+      { score: 4, text: 'Uses toilet independently in all tasks but needs adaptive devices or special setting (e.g. bars)' },
+      { score: 5, text: 'Uses toilet independently; does not require adaptive devices or special setting' },
+    ]
+  },
+  // --- MOBILITY (0-40) ---
+  {
+    id: 'q9',
+    category: 'Mobility',
+    title: '9. Mobility in Bed',
+    description: 'Action to Prevent Pressure Sores',
+    options: [
+      { score: 0, text: 'Needs assistance in all activities (turning, sitting up, push-ups) with or without adaptive devices (but not electric aids)' },
+      { score: 2, text: 'Performs one of the activities without assistance' },
+      { score: 4, text: 'Performs two or three of the activities without assistance' },
+      { score: 6, text: 'Performs all the bed mobility and pressure release activities independently' },
+    ]
+  },
+  {
+    id: 'q10',
+    category: 'Mobility',
+    title: '10. Transfers: Bed - Wheelchair',
+    description: '(locking wheelchair, lifting footrests, removing and adjusting arm rests, transferring, lifting feet)',
+    options: [
+      { score: 0, text: 'Requires total assistance' },
+      { score: 1, text: 'Needs partial assistance and/or supervision and/or adaptive devices (e.g. sliding board)' },
+      { score: 2, text: 'Independent (or does not require wheelchair)' },
+    ]
+  },
+  {
+    id: 'q11',
+    category: 'Mobility',
+    title: '11. Transfers: Wheelchair - Toilet - Tub',
+    description: '(locking wheelchair, lifting footrests, removing and adjusting armrests, transferring, lifting feet)',
+    options: [
+      { score: 0, text: 'Requires total assistance' },
+      { score: 1, text: 'Needs partial assistance and/or supervision, or adaptive devices (e.g. grab-bars)' },
+      { score: 2, text: 'Independent (or does not require wheelchair)' },
+    ]
+  },
+  {
+    id: 'q12',
+    category: 'Mobility',
+    title: '12. Mobility Indoors',
+    description: '',
+    options: [
+      { score: 0, text: 'Requires total assistance' },
+      { score: 1, text: 'Needs electric wheelchair or partial assistance to operate manual wheelchair' },
+      { score: 2, text: 'Moves independently in manual wheelchair' },
+      { score: 3, text: 'Requires supervision while walking (with or without devices)' },
+      { score: 4, text: 'Walks with a walking frame or crutches (swing)' },
+      { score: 5, text: 'Walks with crutches or two canes (reciprocal walking)' },
+      { score: 6, text: 'Walks with one cane' },
+      { score: 7, text: 'Needs leg orthosis only' },
+      { score: 8, text: 'Walks without walking aids' },
+    ]
+  },
+  {
+    id: 'q13',
+    category: 'Mobility',
+    title: '13. Mobility for Moderate Distances',
+    description: '(10-100 metres)',
+    options: [
+      { score: 0, text: 'Requires total assistance' },
+      { score: 1, text: 'Needs electric wheelchair or partial assistance to operate manual wheelchair' },
+      { score: 2, text: 'Moves independently in manual wheelchair' },
+      { score: 3, text: 'Requires supervision while walking (with or without devices)' },
+      { score: 4, text: 'Walks with a walking frame or crutches (swing)' },
+      { score: 5, text: 'Walks with crutches or two canes (reciprocal walking)' },
+      { score: 6, text: 'Walks with one cane' },
+      { score: 7, text: 'Needs leg orthosis only' },
+      { score: 8, text: 'Walks without walking aids' },
+    ]
+  },
+  {
+    id: 'q14',
+    category: 'Mobility',
+    title: '14. Mobility Outdoors',
+    description: '(more than 100 metres)',
+    options: [
+      { score: 0, text: 'Requires total assistance' },
+      { score: 1, text: 'Needs electric wheelchair or partial assistance to operate manual wheelchair' },
+      { score: 2, text: 'Moves independently in manual wheelchair' },
+      { score: 3, text: 'Requires supervision while walking (with or without devices)' },
+      { score: 4, text: 'Walks with a walking frame or crutches (swing)' },
+      { score: 5, text: 'Walks with crutches or two canes (reciprocal walking)' },
+      { score: 6, text: 'Walks with one cane' },
+      { score: 7, text: 'Needs leg orthosis only' },
+      { score: 8, text: 'Walks without walking aids' },
+    ]
+  },
+  {
+    id: 'q15',
+    category: 'Mobility',
+    title: '15. Stair Management',
+    description: '',
+    options: [
+      { score: 0, text: 'Unable to climb or descend stairs' },
+      { score: 1, text: 'Ascends and descends at least 3 steps with support or supervision of another person' },
+      { score: 2, text: 'Ascends and descends at least 3 steps with support of handrail and/or crutch or cane' },
+      { score: 3, text: 'Ascends and descends at least 3 steps without any support or supervision' },
+    ]
+  },
+  {
+    id: 'q16',
+    category: 'Mobility',
+    title: '16. Transfers: Wheelchair - Car',
+    description: '(approaching car, locking wheelchair, removing armrests and footrests, transferring to/from car, bringing wheelchair in/out)',
+    options: [
+      { score: 0, text: 'Requires total assistance' },
+      { score: 1, text: 'Needs partial assistance and/or supervision and/or adaptive devices' },
+      { score: 2, text: 'Transfers independent; does not require adaptive devices (or does not require wheelchair)' },
+    ]
+  },
+  {
+    id: 'q17',
+    category: 'Mobility',
+    title: '17. Transfers: Ground - Wheelchair',
+    description: '',
+    options: [
+      { score: 0, text: 'Requires assistance' },
+      { score: 1, text: 'Transfers independent with or without adaptive devices (or does not require wheelchair)' },
+    ]
+  },
+];
+
+const SCIMApp = () => {
+  const [currentStep, setCurrentStep] = useState(-1); // -1 = Welcome, 0 to N-1 = Questions, N = Results
+  const [answers, setAnswers] = useState({});
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const resultRef = useRef(null);
+
+  const totalQuestions = SCIM_DATA.length;
+
+  // --- ACTIONS ---
+  
+  const startAssessment = () => {
+    setCurrentStep(0);
+    setAnswers({});
+  };
+
+  const handleAnswer = (questionId, score) => {
+    setAnswers(prev => ({ ...prev, [questionId]: score }));
+    
+    // Auto advance after short delay for better UX
+    setTimeout(() => {
+      if (currentStep < totalQuestions) {
+        setCurrentStep(prev => prev + 1);
+      }
+    }, 250);
+  };
+
+  const handleBack = () => {
+    if (currentStep > 0) {
+      setCurrentStep(prev => prev - 1);
+    } else {
+      setCurrentStep(-1);
+    }
+  };
+
+  const restart = () => {
+    setCurrentStep(-1);
+    setAnswers({});
+  };
+
+  // --- PDF GENERATION UTILS ---
+
+  const loadScript = (src) => {
+    return new Promise((resolve, reject) => {
+      if (document.querySelector(`script[src="${src}"]`)) {
+        resolve();
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = src;
+      script.onload = resolve;
+      script.onerror = reject;
+      document.head.appendChild(script);
+    });
+  };
+
+  const handleDownloadPDF = async () => {
+    setIsGeneratingPdf(true);
+    try {
+      // Dynamically load libraries for PDF generation
+      await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+      await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+
+      const element = resultRef.current;
+      
+      // Generate canvas from the result element
+      const canvas = await window.html2canvas(element, {
+        scale: 2, // Higher scale for better quality
+        useCORS: true,
+        logging: false,
+        backgroundColor: '#ffffff'
+      });
+
+      const imgData = canvas.toDataURL('image/png');
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF('p', 'mm', 'a4');
+      
+      const imgWidth = 210; // A4 width in mm
+      const pageHeight = 297; // A4 height in mm
+      const imgHeight = (canvas.height * imgWidth) / canvas.width;
+      
+      let heightLeft = imgHeight;
+      let position = 0;
+
+      // Add first page
+      pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+      heightLeft -= pageHeight;
+
+      // Add subsequent pages if content overflows
+      while (heightLeft >= 0) {
+        position = heightLeft - imgHeight;
+        pdf.addPage();
+        pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+        heightLeft -= pageHeight;
+      }
+
+      // Save file
+      const dateStr = new Date().toISOString().split('T')[0];
+      pdf.save(`SCIM-Assessment-Results-${dateStr}.pdf`);
+
+    } catch (error) {
+      console.error('PDF generation failed', error);
+      alert('Failed to generate PDF. Please try again or use the print option.');
+    } finally {
+      setIsGeneratingPdf(false);
+    }
+  };
+
+
+  // --- CALCULATIONS ---
+
+  const results = useMemo(() => {
+    let selfCare = 0;
+    let respiration = 0;
+    let mobility = 0;
+
+    SCIM_DATA.forEach(q => {
+      const score = answers[q.id] || 0;
+      if (q.category === 'Self Care') selfCare += score;
+      if (q.category === 'Respiration & Sphincter') respiration += score;
+      if (q.category === 'Mobility') mobility += score;
+    });
+
+    return {
+      selfCare,
+      respiration,
+      mobility,
+      total: selfCare + respiration + mobility
+    };
+  }, [answers]);
+
+
+  // --- COMPONENTS ---
+
+  const WelcomeScreen = () => (
+    <div className="flex flex-col items-center justify-center min-h-[60vh] text-center p-6 space-y-8 animate-fade-in">
+      <div className="p-4 bg-blue-100 rounded-full text-blue-600">
+        <Activity size={64} />
+      </div>
+      <div>
+        <h1 className="text-3xl font-bold text-gray-900 mb-2">SCIM Assessment</h1>
+        <p className="text-gray-600">Spinal Cord Independence Measure (Revised Version 3)</p>
+      </div>
+      <div className="max-w-md text-gray-500">
+        <p>This assessment consists of 17 items across three categories:</p>
+        <ul className="mt-4 space-y-2 text-sm text-left bg-gray-50 p-4 rounded-lg">
+          <li className="flex items-center"><CheckCircle size={16} className="mr-2 text-green-500"/> Self Care (0-20)</li>
+          <li className="flex items-center"><CheckCircle size={16} className="mr-2 text-green-500"/> Respiration & Sphincter (0-40)</li>
+          <li className="flex items-center"><CheckCircle size={16} className="mr-2 text-green-500"/> Mobility (0-40)</li>
+        </ul>
+      </div>
+      <button 
+        onClick={startAssessment}
+        className="px-8 py-3 bg-blue-600 text-white font-semibold rounded-lg shadow-lg hover:bg-blue-700 transition-all transform hover:scale-105 active:scale-95 w-full max-w-xs"
+      >
+        Start Assessment
+      </button>
+    </div>
+  );
+
+  const QuestionScreen = () => {
+    const question = SCIM_DATA[currentStep];
+    const progress = ((currentStep) / totalQuestions) * 100;
+
+    return (
+      <div className="max-w-2xl mx-auto w-full animate-slide-up">
+        {/* Progress Bar */}
+        <div className="mb-6">
+          <div className="flex justify-between text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">
+            <span>Question {currentStep + 1} of {totalQuestions}</span>
+            <span>{Math.round(progress)}%</span>
+          </div>
+          <div className="h-2 w-full bg-gray-200 rounded-full overflow-hidden">
+            <div 
+              className="h-full bg-blue-500 transition-all duration-500 ease-out" 
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Question Card */}
+        <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+          <div className="p-6 border-b border-gray-50 bg-gray-50">
+            <span className="inline-block px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-700 mb-2">
+              {question.category}
+            </span>
+            <h2 className="text-xl font-bold text-gray-900 leading-snug">{question.title}</h2>
+            {question.description && (
+              <p className="text-gray-500 mt-2 text-sm">{question.description}</p>
+            )}
+          </div>
+
+          <div className="p-4 space-y-3">
+            {question.options.map((option) => (
+              <button
+                key={option.score}
+                onClick={() => handleAnswer(question.id, option.score)}
+                className={`w-full text-left p-4 rounded-lg border transition-all duration-200 flex items-start group
+                  ${answers[question.id] === option.score 
+                    ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500' 
+                    : 'border-gray-200 hover:border-blue-300 hover:bg-gray-50'
+                  }`}
+              >
+                <div className={`
+                  flex-shrink-0 w-8 h-8 flex items-center justify-center rounded-full font-bold mr-4 transition-colors
+                  ${answers[question.id] === option.score 
+                    ? 'bg-blue-500 text-white' 
+                    : 'bg-gray-100 text-gray-500 group-hover:bg-blue-100 group-hover:text-blue-600'
+                  }
+                `}>
+                  {option.score}
+                </div>
+                <span className={`text-sm md:text-base leading-relaxed ${answers[question.id] === option.score ? 'text-gray-900 font-medium' : 'text-gray-600'}`}>
+                  {option.text}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-6 flex justify-between">
+          <button 
+            onClick={handleBack}
+            className="flex items-center text-gray-500 hover:text-gray-900 transition-colors"
+          >
+            <ChevronLeft size={20} className="mr-1" /> Previous
+          </button>
+          <div className="text-xs text-gray-400 text-right">
+            Tap an option to confirm & continue
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const ResultScreen = () => (
+    <div className="max-w-4xl mx-auto w-full animate-fade-in space-y-8">
+      
+      <div className="flex flex-col md:flex-row justify-between items-center mb-4">
+        <h2 className="text-2xl font-bold text-gray-900">Assessment Complete</h2>
+        <button 
+          onClick={handleDownloadPDF}
+          disabled={isGeneratingPdf}
+          className={`flex items-center px-4 py-2 mt-4 md:mt-0 bg-blue-600 text-white rounded-lg shadow hover:bg-blue-700 transition-all ${isGeneratingPdf ? 'opacity-70 cursor-not-allowed' : ''}`}
+        >
+          {isGeneratingPdf ? (
+            <Loader2 size={18} className="mr-2 animate-spin" />
+          ) : (
+            <Download size={18} className="mr-2" />
+          )}
+          {isGeneratingPdf ? 'Generating PDF...' : 'Download Report'}
+        </button>
+      </div>
+
+      {/* PRINTABLE CONTAINER */}
+      {/* We wrap the content in a div with a white background and padding specifically for the capture */}
+      <div ref={resultRef} className="space-y-8 bg-white p-8 rounded-xl shadow-sm border border-gray-200">
+        
+        {/* Report Header for PDF */}
+        <div className="text-center border-b border-gray-200 pb-6">
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">SCIM III Assessment Report</h1>
+          <p className="text-gray-500">Spinal Cord Independence Measure (Revised Version 3)</p>
+          <p className="text-sm text-gray-400 mt-2">Generated on {new Date().toLocaleDateString()}</p>
+        </div>
+
+        {/* Score Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          {/* Total Score */}
+          <div className="md:col-span-1 bg-gradient-to-br from-blue-600 to-blue-800 text-white rounded-xl p-6 flex flex-col justify-between print:bg-blue-600 print:text-white">
+            <div>
+              <h3 className="text-blue-100 text-sm font-medium uppercase tracking-wider">Total SCIM Score</h3>
+              <div className="text-5xl font-bold mt-2">{results.total}<span className="text-2xl opacity-60">/100</span></div>
+            </div>
+            <div className="mt-4 pt-4 border-t border-blue-500/30 text-blue-100 text-xs">
+              Overall Independence Level
+            </div>
+          </div>
+
+          {/* Categories */}
+          <div className="md:col-span-3 grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="bg-gray-50 p-5 rounded-xl border border-gray-200">
+              <h4 className="text-gray-500 text-xs font-bold uppercase mb-1">Self Care</h4>
+              <div className="text-3xl font-bold text-gray-800">{results.selfCare}<span className="text-lg text-gray-400">/20</span></div>
+              <div className="w-full bg-gray-200 h-1.5 rounded-full mt-3">
+                <div className="bg-emerald-500 h-1.5 rounded-full" style={{width: `${(results.selfCare/20)*100}%`}}></div>
+              </div>
+            </div>
+            
+            <div className="bg-gray-50 p-5 rounded-xl border border-gray-200">
+              <h4 className="text-gray-500 text-xs font-bold uppercase mb-1">Respiration & Sphincter</h4>
+              <div className="text-3xl font-bold text-gray-800">{results.respiration}<span className="text-lg text-gray-400">/40</span></div>
+              <div className="w-full bg-gray-200 h-1.5 rounded-full mt-3">
+                <div className="bg-amber-500 h-1.5 rounded-full" style={{width: `${(results.respiration/40)*100}%`}}></div>
+              </div>
+            </div>
+
+            <div className="bg-gray-50 p-5 rounded-xl border border-gray-200">
+              <h4 className="text-gray-500 text-xs font-bold uppercase mb-1">Mobility</h4>
+              <div className="text-3xl font-bold text-gray-800">{results.mobility}<span className="text-lg text-gray-400">/40</span></div>
+              <div className="w-full bg-gray-200 h-1.5 rounded-full mt-3">
+                <div className="bg-purple-500 h-1.5 rounded-full" style={{width: `${(results.mobility/40)*100}%`}}></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Detailed Breakdown Table */}
+        <div className="border border-gray-200 rounded-lg overflow-hidden">
+          <div className="p-4 bg-gray-50 border-b border-gray-200 flex items-center">
+            <ClipboardList className="w-5 h-5 text-gray-500 mr-2" />
+            <h3 className="font-semibold text-gray-900">Detailed Breakdown</h3>
+          </div>
+          <div className="divide-y divide-gray-100">
+            {SCIM_DATA.map((q) => {
+              const score = answers[q.id];
+              const selectedOption = q.options.find(opt => opt.score === score);
+              
+              return (
+                <div key={q.id} className="p-4">
+                  <div className="flex justify-between items-start mb-1">
+                    <span className="text-xs font-bold text-gray-400 uppercase tracking-wide">{q.category}</span>
+                    <span className="flex-shrink-0 ml-4 px-2 py-1 bg-gray-100 rounded text-xs font-bold text-gray-600">Score: {score}</span>
+                  </div>
+                  <h4 className="font-medium text-gray-900 mb-1">{q.title}</h4>
+                  <p className="text-sm text-gray-600 bg-gray-50/50 p-2 rounded border border-gray-100">
+                     {selectedOption ? selectedOption.text : 'Not answered'}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        
+        {/* Footer for PDF */}
+        <div className="text-center pt-8 text-xs text-gray-400">
+          <p>End of Report</p>
+        </div>
+      </div>
+
+      <div className="flex justify-center pb-8">
+        <button 
+          onClick={restart}
+          className="flex items-center px-6 py-3 bg-gray-900 text-white rounded-full hover:bg-gray-700 transition-colors shadow-lg"
+        >
+          <RotateCcw size={18} className="mr-2" /> Start New Assessment
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-gray-50 font-sans text-gray-900 p-4 md:p-8">
+      {currentStep === -1 && <WelcomeScreen />}
+      {currentStep >= 0 && currentStep < totalQuestions && <QuestionScreen />}
+      {currentStep === totalQuestions && <ResultScreen />}
+    </div>
+  );
+};
+
+export default SCIMApp;
